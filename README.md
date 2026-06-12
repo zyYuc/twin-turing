@@ -8,6 +8,12 @@
   </p>
 
   <p>
+    <a href="README.zh-CN.md">简体中文</a>
+    ·
+    <strong>English</strong>
+  </p>
+
+  <p>
     <code>2 x RTX 2080 Ti 22GB</code>
     &nbsp;·&nbsp;
     <code>no NVLink</code>
@@ -18,12 +24,20 @@
   </p>
 </div>
 
-Twin Turing is an engineering record of getting a useful local coding-agent
-workflow running on older Turing hardware. The goal is not to claim universal
-throughput numbers. The goal is to document a reproducible stack, the parameters
-that mattered, and the limits that showed up along the way.
+Twin Turing is a local productivity chain that connects Claude CLI to a local Qwen3.6/Qwopus model. It focuses on four practical problems: Qwen reasoning mode can over-think for too long; Claude-style `tool_use` / `tool_result` messages can break Qwen chat-template rendering and stall tool workflows; dual RTX 2080 Ti 22GB cards without NVLink need careful vLLM tuning; and long Claude CLI sessions become slow when repeated context keeps growing.
+
+The goal is not to claim universal throughput numbers. The goal is to publish the real source, patches, service files, runtime parameters, environment versions, and benchmark evidence for a reproducible local coding-agent stack.
 
 ![Twin Turing architecture](assets/diagrams/twin-turing-architecture.png)
+
+## What It Solves
+
+| Problem | Fix | Files |
+|---|---|---|
+| Qwen3.6 reasoning mode can stay inside `<think>` for too long, making local Claude CLI feel stuck. | The vLLM patch adds `default_thinking_token_budget=4096`, bounding hidden reasoning by default so normal coding turns do not spend the whole response budget thinking. | [systemd service](systemd/qwen-vllm-qwopus-0221.service.example), [vLLM args](runtime/vllm-command.args), [patch notes](docs/patch-notes.md) |
+| Claude CLI `tool_use` / `tool_result` history does not naturally match Qwen chat-template rendering, which can break tool calls or stall the workflow. | The enhanced Qwen3.6 Jinja template renders Claude-style tool history into a Qwen-compatible prompt, with vLLM forced to `--chat-template-content-format string`. | [template](templates/qwen3.6-enhanced.jinja), [verify script](scripts/verify_messages_tool_result.sh), [configuration](docs/configuration.md) |
+| On dual RTX 2080 Ti 22GB cards without NVLink, default vLLM settings are not fast or stable enough for this workflow. | The live configuration uses AWQ Marlin, TP2, FlashInfer `0.6.8.post1`, FlashQLA legacy GDN prefill, MTP K=3, O3/interactivity, and `max-num-batched-tokens=8192`. | [runtime lock](runtime/reference-runtime-2026-06-13.json), [service](systemd/qwen-vllm-qwopus-0221.service.example), [patch](patches/vllm-0.22.1-sm75-qwopus.patch) |
+| During long Claude CLI sessions, context keeps growing; direct local vLLM prefill becomes slow. | Headroom reduces repeated prompt load and stabilizes prefixes; vLLM prefix caching then reuses KV blocks, making repeated coding turns benefit from cache hits. | [Headroom evidence](docs/headroom-claude-cli.md), [benchmarks](benchmarks), [cache-loop diagram](assets/diagrams/headroom-prefix-cache-loop.png) |
 
 ## At A Glance
 
@@ -69,7 +83,7 @@ Dual 2080 Ti cards are still capable, but SM75 has sharp edges:
 - Some newer vLLM and FlashInfer paths are tuned around newer GPUs.
 - Qwen3.x-style reasoning can spend too many tokens inside `<think>...</think>`.
 
-Twin Turing combines patched vLLM, stable SM75-compatible kernels, prefix caching, Headroom compression, and a server-side thinking budget to make the workflow smoother.
+Twin Turing combines patched vLLM, stable SM75-compatible kernels, prefix caching, Headroom compression, the enhanced Jinja template, and a server-side thinking budget so the local Claude CLI + Qwen workflow can keep working smoothly.
 
 ## Claude CLI Compatibility
 
@@ -99,9 +113,7 @@ The enhanced template is credited to `allanchan339/vLLM-Qwen3-3.5-3.6-chat-templ
 
 ## Architecture
 
-Headroom reduces and stabilizes the request context before it reaches vLLM. That
-helps local inference twice: fewer prompt tokens are sent, and repeated prefixes
-become easier for vLLM prefix caching to reuse.
+Headroom reduces and stabilizes the request context before it reaches vLLM. That helps local inference twice: fewer prompt tokens are sent, and repeated prefixes become easier for vLLM prefix caching to reuse.
 
 ![Headroom and vLLM prefix cache loop](assets/diagrams/headroom-prefix-cache-loop.png)
 
