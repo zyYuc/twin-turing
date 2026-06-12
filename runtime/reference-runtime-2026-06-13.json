@@ -1,0 +1,62 @@
+{
+  "schema": "twin-turing-runtime-reference-v1",
+  "captured_at_local": "2026-06-13T01:40:00+08:00",
+  "purpose": "Public-safe snapshot of the real Twin Turing runtime conditions used for the published benchmarks.",
+  "hardware": {
+    "gpu_count": 2,
+    "gpu_model": "NVIDIA GeForce RTX 2080 Ti",
+    "gpu_memory_mib_each": 22528,
+    "gpu_arch": "Turing / SM75",
+    "interconnect": "PHB, no NVLink assumed"
+  },
+  "operating_system": {
+    "distribution": "Ubuntu 24.04.4 LTS",
+    "kernel": "6.17.0-29-generic",
+    "systemd": true
+  },
+  "nvidia": {
+    "driver_version": "580.159.03",
+    "nvcc_in_path": false,
+    "cuda_home": "/usr/local/cuda",
+    "torch_cuda_runtime": "13.0"
+  },
+  "python_runtime": {
+    "python": "3.12.3",
+    "vllm": "0.22.2.dev1+g976d8eafe.cu129",
+    "torch": "2.11.0",
+    "flashinfer-python": "0.6.8.post1",
+    "triton": "3.6.0",
+    "transformers": "5.11.0",
+    "numpy": "2.3.5",
+    "accelerate": "not-installed",
+    "xformers": "not-installed",
+    "flash-attn": "not-installed"
+  },
+  "vllm_source": {
+    "upstream_base_tag": "v0.22.1",
+    "upstream_base_commit": "0decac0d9",
+    "local_branch": "sm75-qwopus-patches",
+    "local_head": "a82b4d6977ae590c4bafdd8541608fe62181de81",
+    "describe": "v0.22.1-3-ga82b4d697",
+    "exported_patch": "patches/vllm-0.22.1-sm75-qwopus.patch"
+  },
+  "client_chain": {
+    "claude_cli": "2.1.150 (Claude Code)",
+    "headroom": "0.24.1",
+    "served_model_name": "qwen-local",
+    "api_key_example": "local-vllm"
+  },
+  "running_service": {
+    "systemd_unit": "qwen-vllm-qwopus-0221.service",
+    "public_example": "systemd/qwen-vllm-qwopus-0221.service.example",
+    "command_args": "runtime/vllm-command.args",
+    "environment": "runtime/vllm-env.example"
+  },
+  "templates": {
+    "enhanced_qwen_template": "templates/qwen3.6-enhanced.jinja",
+    "source_repository": "https://github.com/allanchan339/vLLM-Qwen3-3.5-3.6-chat-template-fix",
+    "source_file": "chat-template/qwen3.6-enhanced.jinja",
+    "upstream_readme_license": "MIT",
+    "template_header_reference": "https://huggingface.co/raydelossantos/Qwen3.5-40B-Claude-4.6-Opus-Deckard-Heretic-GPTQ-Int4/blob/main/chat_template.jinja"
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "schema_version": "twin-turing-real-claude-cli-headroom-v1",
+  "captured_at_utc": "2026-06-12T16:58:35.299134+00:00",
+  "session_id_redacted": "generated-uuid-not-published",
+  "turns": 5,
+  "source": "real claude -p CLI through Headroom with read-only tools; prompts and outputs are not stored",
+  "headroom_before": {
+    "api_requests": 324,
+    "requests_compressed": 208,
+    "input_tokens_after_compression": 6435600,
+    "total_tokens_before_compression": 8911043,
+    "tokens_saved": 2475443,
+    "active_savings_percent": 27.78,
+    "failed_requests": 0,
+    "rate_limited_requests": 0,
+    "cache_bust_count": 0,
+    "average_overhead_ms": 210.64,
+    "max_overhead_ms": 8526.65
+  },
+  "headroom_after": {
+    "api_requests": 326,
+    "requests_compressed": 208,
+    "input_tokens_after_compression": 6445343,
+    "total_tokens_before_compression": 8920786,
+    "tokens_saved": 2475443,
+    "active_savings_percent": 27.75,
+    "failed_requests": 0,
+    "rate_limited_requests": 0,
+    "cache_bust_count": 0,
+    "average_overhead_ms": 209.49,
+    "max_overhead_ms": 8526.65
+  },
+  "headroom_delta": {
+    "api_requests": 2,
+    "requests_compressed": 0,
+    "input_tokens_after_compression": 9743,
+    "total_tokens_before_compression": 9743,
+    "tokens_saved": 0,
+    "active_savings_percent": -0.030000000000001137,
+    "failed_requests": 0,
+    "rate_limited_requests": 0,
+    "cache_bust_count": 0,
+    "average_overhead_ms": -1.1499999999999773,
+    "max_overhead_ms": 0.0
+  },
+  "vllm_before": {
+    "prefix_cache_queries_total": 2856560.0,
+    "prefix_cache_hits_total": 2307200.0,
+    "spec_draft_tokens_total": 16587.0,
+    "spec_accepted_tokens_total": 12305.0,
+    "kv_cache_usage_perc": 0.0,
+    "num_requests_running": 0.0,
+    "num_requests_waiting": 0.0
+  },
+  "vllm_after": {
+    "prefix_cache_queries_total": 2899105.0,
+    "prefix_cache_hits_total": 2340800.0,
+    "spec_draft_tokens_total": 16782.0,
+    "spec_accepted_tokens_total": 12452.0,
+    "kv_cache_usage_perc": 0.0,
+    "num_requests_running": 0.0,
+    "num_requests_waiting": 0.0
+  },
+  "vllm_delta": {
+    "prefix_cache_queries_total": 42545.0,
+    "prefix_cache_hits_total": 33600.0,
+    "spec_draft_tokens_total": 195.0,
+    "spec_accepted_tokens_total": 147.0,
+    "kv_cache_usage_perc": 0.0,
+    "num_requests_running": 0.0,
+    "num_requests_waiting": 0.0,
+    "prefix_cache_hit_rate_percent_delta_window": 78.98,
+    "spec_acceptance_rate_percent_delta_window": 75.38
+  },
+  "turn_results": [
+    {
+      "turn": 0,
+      "returncode": 0,
+      "elapsed_s": 14.274032292,
+      "stdout_chars": 1234,
+      "stderr_chars": 0,
+      "json_keys": [
+        "api_error_status",
+        "duration_api_ms",
+        "duration_ms",
+        "fast_mode_state",
+        "is_error",
+        "modelUsage",
+        "num_turns",
+        "permission_denials",
+        "result",
+        "session_id",
+        "stop_reason",
+        "subtype",
+        "terminal_reason",
+        "total_cost_usd",
+        "ttft_ms",
+        "type",
+        "usage",
+        "uuid"
+      ],
+      "result_chars": 269,
+      "error": null
+    },
+    {
+      "turn": 1,
+      "returncode": 1,
+      "elapsed_s": 0.1866440839999992,
+      "stdout_chars": 0,
+      "stderr_chars": 74,
+      "json_keys": null,
+      "result_chars": null,
+      "error": "Error: Session ID 66ce3e5f-05ee-4afd-9e8d-78ca524eb701 is already in use.\n"
+    },
+    {
+      "turn": 2,
+      "returncode": 1,
+      "elapsed_s": 0.16444391599999975,
+      "stdout_chars": 0,
+      "stderr_chars": 74,
+      "json_keys": null,
+      "result_chars": null,
+      "error": "Error: Session ID 66ce3e5f-05ee-4afd-9e8d-78ca524eb701 is already in use.\n"
+    },
+    {
+      "turn": 3,
+      "returncode": 1,
+      "elapsed_s": 0.16652912500000028,
+      "stdout_chars": 0,
+      "stderr_chars": 74,
+      "json_keys": null,
+      "result_chars": null,
+      "error": "Error: Session ID 66ce3e5f-05ee-4afd-9e8d-78ca524eb701 is already in use.\n"
+    },
+    {
+      "turn": 4,
+      "returncode": 1,
+      "elapsed_s": 0.16542820900000166,
+      "stdout_chars": 0,
+      "stderr_chars": 74,
+      "json_keys": null,
+      "result_chars": null,
+      "error": "Error: Session ID 66ce3e5f-05ee-4afd-9e8d-78ca524eb701 is already in use.\n"
+    }
+  ],
+  "notes": [
+    "Read-only tools only: Read/Grep/Glob/LS.",
+    "No prompt bodies or model outputs are stored.",
+    "This is closer to real Claude CLI than direct curl to Headroom."
+  ]
+}

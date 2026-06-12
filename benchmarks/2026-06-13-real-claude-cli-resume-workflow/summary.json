@@ -1,0 +1,119 @@
+{
+  "schema_version": "twin-turing-real-claude-cli-resume-workflow-v1",
+  "captured_at_utc": "2026-06-12T17:02:08.142074+00:00",
+  "source": "real claude -p --resume through Headroom; read-only tools; prompts/results not stored",
+  "turns": 3,
+  "headroom_before": {
+    "api_requests": 328,
+    "requests_compressed": 209,
+    "input_tokens_after_compression": 6466372,
+    "total_tokens_before_compression": 8943206,
+    "tokens_saved": 2476834,
+    "active_savings_percent": 27.7,
+    "failed_requests": 0,
+    "cache_bust_count": 0,
+    "average_overhead_ms": 216.83
+  },
+  "headroom_after": {
+    "api_requests": 334,
+    "requests_compressed": 215,
+    "input_tokens_after_compression": 6574429,
+    "total_tokens_before_compression": 9065204,
+    "tokens_saved": 2490775,
+    "active_savings_percent": 27.48,
+    "failed_requests": 0,
+    "cache_bust_count": 0,
+    "average_overhead_ms": 219.83
+  },
+  "headroom_delta": {
+    "api_requests": 6,
+    "requests_compressed": 6,
+    "input_tokens_after_compression": 108057,
+    "total_tokens_before_compression": 121998,
+    "tokens_saved": 13941,
+    "active_savings_percent": -0.21999999999999886,
+    "failed_requests": 0,
+    "cache_bust_count": 0,
+    "average_overhead_ms": 3.0
+  },
+  "vllm_before": {
+    "prefix_cache_queries_total": 2952873.0,
+    "prefix_cache_hits_total": 2372800.0,
+    "spec_draft_tokens_total": 17073.0,
+    "spec_accepted_tokens_total": 12658.0,
+    "kv_cache_usage_perc": 0.0,
+    "num_requests_running": 0.0,
+    "num_requests_waiting": 0.0
+  },
+  "vllm_after": {
+    "prefix_cache_queries_total": 3162905.0,
+    "prefix_cache_hits_total": 2510400.0,
+    "spec_draft_tokens_total": 18063.0,
+    "spec_accepted_tokens_total": 13355.0,
+    "kv_cache_usage_perc": 0.0,
+    "num_requests_running": 0.0,
+    "num_requests_waiting": 0.0
+  },
+  "vllm_delta": {
+    "prefix_cache_queries_total": 210032.0,
+    "prefix_cache_hits_total": 137600.0,
+    "spec_draft_tokens_total": 990.0,
+    "spec_accepted_tokens_total": 697.0,
+    "kv_cache_usage_perc": 0.0,
+    "num_requests_running": 0.0,
+    "num_requests_waiting": 0.0,
+    "prefix_cache_hit_rate_percent_delta_window": 65.51,
+    "spec_acceptance_rate_percent_delta_window": 70.4
+  },
+  "turn_results": [
+    {
+      "turn": 0,
+      "returncode": 0,
+      "elapsed_s": 36.07852025,
+      "stdout_chars": 1870,
+      "stderr_chars": 0,
+      "duration_ms": 33496,
+      "ttft_ms": 13311,
+      "num_turns": 2,
+      "input_tokens": 58438,
+      "output_tokens": 357,
+      "result_chars": 924,
+      "stop_reason": "end_turn",
+      "error": null
+    },
+    {
+      "turn": 1,
+      "returncode": 0,
+      "elapsed_s": 30.244464667000003,
+      "stdout_chars": 1832,
+      "stderr_chars": 0,
+      "duration_ms": 27700,
+      "ttft_ms": 11614,
+      "num_turns": 2,
+      "input_tokens": 69814,
+      "output_tokens": 308,
+      "result_chars": 864,
+      "stop_reason": "end_turn",
+      "error": null
+    },
+    {
+      "turn": 2,
+      "returncode": 0,
+      "elapsed_s": 34.143569125,
+      "stdout_chars": 2003,
+      "stderr_chars": 0,
+      "duration_ms": 31544,
+      "ttft_ms": 11883,
+      "num_turns": 2,
+      "input_tokens": 81780,
+      "output_tokens": 359,
+      "result_chars": 1055,
+      "stop_reason": "end_turn",
+      "error": null
+    }
+  ],
+  "notes": [
+    "This is the closest release artifact to actual local Claude CLI continuous work.",
+    "No prompt bodies or model outputs are stored."
+  ]
+}

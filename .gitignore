@@ -1,0 +1,13 @@
+.DS_Store
+*.log
+*.pyc
+__pycache__/
+.env
+.env.*
+!.env.example
+*.out
+*.tmp
+run-logs/
+benchmarks/raw-private/
+
+tasks/

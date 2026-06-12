@@ -1,0 +1,79 @@
+{
+  "schema_version": "twin-turing-release-bench-v1",
+  "timestamp_utc": "2026-06-12T16:47:45.574487+00:00",
+  "model": "qwen-local",
+  "environment": {
+    "gpu": "2 x RTX 2080 Ti 22GB",
+    "interconnect": "no NVLink / PHB",
+    "os": "Ubuntu 24.04.4 LTS",
+    "kernel": "6.17.0-29-generic",
+    "nvidia_driver": "580.159.03",
+    "python": "3.12.3",
+    "torch": "2.11.0",
+    "torch_cuda_runtime": "13.0",
+    "vllm_runtime_version": "0.22.2.dev1+g976d8eafe",
+    "vllm_source_head": "a82b4d697",
+    "flashinfer": "0.6.8.post1"
+  },
+  "serving_config": {
+    "tensor_parallel": 2,
+    "max_num_batched_tokens": 8192,
+    "max_num_seqs": 2,
+    "mtp": "K=3 greedy",
+    "prefix_caching": true,
+    "chunked_prefill": true,
+    "thinking_budget_default": 4096
+  },
+  "notes": "Synthetic prompts only; no private payloads stored. Run through local vLLM service on the release configuration.",
+  "concurrency_standard": {
+    "scenario": "concurrency_2_standard_synthetic",
+    "status": "passed",
+    "wall_s": 6.601050891040359,
+    "requests": [
+      {
+        "status": 200,
+        "elapsed_s": 6.599848357029259,
+        "prompt_tokens": 3949,
+        "completion_tokens": 128,
+        "total_tokens": 4077,
+        "finish_reason": "length",
+        "content_chars": 0,
+        "reasoning_chars": 484,
+        "error": null,
+        "request_index": 0,
+        "synthetic_prompt_chars": 17061
+      },
+      {
+        "status": 200,
+        "elapsed_s": 6.5996156230103225,
+        "prompt_tokens": 3949,
+        "completion_tokens": 128,
+        "total_tokens": 4077,
+        "finish_reason": "length",
+        "content_chars": 0,
+        "reasoning_chars": 484,
+        "error": null,
+        "request_index": 1,
+        "synthetic_prompt_chars": 17061
+      }
+    ]
+  },
+  "long_context_64k": {
+    "scenario": "long_context_synthetic_64k_target",
+    "status": "passed",
+    "status_code": 200,
+    "elapsed_s": 74.23098494397709,
+    "prompt_tokens": 71657,
+    "completion_tokens": 64,
+    "total_tokens": 71721,
+    "finish_reason": "length",
+    "content_chars": 0,
+    "reasoning_chars": 306,
+    "synthetic_prompt_chars": 310068,
+    "error": null
+  },
+  "publication_notes": [
+    "The 64K-target synthetic prompt tokenized to 71,657 prompt tokens and returned HTTP 200 without OOM or service failure.",
+    "Short max_tokens caused finish_reason=length while still in reasoning; this validates stability and capacity, not answer quality."
+  ]
+}

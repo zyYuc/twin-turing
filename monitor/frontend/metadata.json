@@ -1,0 +1,6 @@
+{
+  "name": "Twin Turing Monitor",
+  "description": "Local hardware telemetry and vLLM metrics dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

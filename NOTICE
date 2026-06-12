@@ -1,0 +1,48 @@
+Twin Turing
+Copyright 2026 Twin Turing contributors
+
+This product includes documentation, examples, and patch notes for a
+local vLLM-based inference stack.
+
+Twin Turing is not an official vLLM, Anthropic, Claude CLI, FlashInfer,
+or Qwen/Qwopus distribution.
+
+This project was informed by tuning work from:
+
+- weicj/vLLM-2080Ti-Definitive
+  https://github.com/weicj/vLLM-2080Ti-Definitive
+  Apache License 2.0
+
+Related upstream projects include:
+
+- vLLM
+  https://github.com/vllm-project/vllm
+  Apache License 2.0
+
+- FlashInfer
+  https://github.com/flashinfer-ai/flashinfer
+
+Patch files or patch notes that modify Apache-2.0 upstream projects must
+preserve applicable upstream copyright notices, license notices, NOTICE
+content, and clear statements describing Twin Turing local modifications.
+Each released patch series should identify the upstream project URL, exact
+base commit, local commit range, and patch generation date.
+
+This repository includes an enhanced Qwen3.6 Jinja chat template from:
+
+- allanchan339/vLLM-Qwen3-3.5-3.6-chat-template-fix
+  https://github.com/allanchan339/vLLM-Qwen3-3.5-3.6-chat-template-fix
+  File: chat-template/qwen3.6-enhanced.jinja
+  License stated by upstream README: MIT
+
+The template header also references a Hugging Face model template by
+raydelossantos:
+https://huggingface.co/raydelossantos/Qwen3.5-40B-Claude-4.6-Opus-Deckard-Heretic-GPTQ-Int4/blob/main/chat_template.jinja
+
+Model weights are not included in this repository. Users are responsible
+for following the license and usage terms of any model they download or
+serve.
+
+Third-party project names are used for attribution and compatibility
+context only. They do not imply endorsement, support, or permission to
+redistribute third-party code, model weights, or templates.

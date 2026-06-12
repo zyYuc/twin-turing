@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Twin Turing Architecture</title>
+    <style>
+      :root {
+        --ink: #1e2428;
+        --muted: #5e6a70;
+        --paper: #f7f3ed;
+        --panel: #fffaf2;
+        --line: #d8cbb9;
+        --teal: #23796f;
+        --teal-soft: #d9eee8;
+        --coral: #c7614d;
+        --coral-soft: #f4dfd8;
+        --gold: #b8872e;
+        --gold-soft: #f4e7c5;
+        --blue: #455f88;
+        --blue-soft: #dfe7f4;
+        --green: #4f7f45;
+        --green-soft: #e1ecd9;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      .canvas {
+        width: 1600px;
+        height: 980px;
+        padding: 64px;
+        background:
+          linear-gradient(135deg, rgba(35, 121, 111, 0.08), transparent 34%),
+          linear-gradient(225deg, rgba(199, 97, 77, 0.08), transparent 38%),
+          var(--paper);
+      }
+
+      .header {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 48px;
+        margin-bottom: 42px;
+      }
+
+      .eyebrow {
+        color: var(--teal);
+        font-size: 18px;
+        font-weight: 760;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 8px 0 0;
+        font-size: 58px;
+        line-height: 1;
+        letter-spacing: 0;
+      }
+
+      .subtitle {
+        max-width: 620px;
+        color: var(--muted);
+        font-size: 23px;
+        line-height: 1.35;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: 1.2fr 0.9fr;
+        gap: 32px;
+      }
+
+      .main-flow,
+      .sidecar,
+      .hardware {
+        border: 2px solid var(--line);
+        background: rgba(255, 250, 242, 0.84);
+        box-shadow: 0 20px 46px rgba(80, 60, 32, 0.12);
+      }
+
+      .main-flow {
+        border-radius: 28px;
+        padding: 34px;
+        min-height: 540px;
+      }
+
+      .section-title {
+        margin: 0 0 24px;
+        font-size: 24px;
+        font-weight: 820;
+      }
+
+      .pipeline {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        align-items: stretch;
+        gap: 18px;
+      }
+
+      .node {
+        position: relative;
+        min-height: 180px;
+        padding: 22px;
+        border-radius: 22px;
+        border: 2px solid var(--line);
+        background: var(--panel);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+
+      .node::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        right: -27px;
+        width: 34px;
+        height: 2px;
+        background: var(--line);
+      }
+
+      .node:last-child::after {
+        display: none;
+      }
+
+      .node.client { border-color: #cfa969; background: var(--gold-soft); }
+      .node.headroom { border-color: #80aaa4; background: var(--teal-soft); }
+      .node.api { border-color: #7d91b1; background: var(--blue-soft); }
+      .node.vllm { border-color: #d99182; background: var(--coral-soft); }
+      .node.model { border-color: #93ad7f; background: var(--green-soft); }
+
+      .node .kicker {
+        color: var(--muted);
+        font-size: 14px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      .node .name {
+        margin-top: 10px;
+        font-size: 26px;
+        font-weight: 840;
+        line-height: 1.08;
+      }
+
+      .node .detail {
+        color: var(--muted);
+        font-size: 15px;
+        line-height: 1.35;
+      }
+
+      .callouts {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 18px;
+        margin-top: 28px;
+      }
+
+      .callout {
+        min-height: 132px;
+        padding: 18px;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.45);
+      }
+
+      .callout strong {
+        display: block;
+        font-size: 18px;
+        margin-bottom: 8px;
+      }
+
+      .callout span {
+        color: var(--muted);
+        font-size: 15px;
+        line-height: 1.35;
+      }
+
+      .right {
+        display: grid;
+        gap: 28px;
+      }
+
+      .hardware,
+      .sidecar {
+        border-radius: 26px;
+        padding: 28px;
+      }
+
+      .gpu-pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+        margin-top: 18px;
+      }
+
+      .gpu {
+        min-height: 150px;
+        border-radius: 20px;
+        padding: 18px;
+        border: 2px solid #91a37a;
+        background: var(--green-soft);
+      }
+
+      .gpu b {
+        display: block;
+        font-size: 22px;
+        margin-bottom: 8px;
+      }
+
+      .gpu span {
+        color: var(--muted);
+        font-size: 15px;
+        line-height: 1.35;
+      }
+
+      .bridge {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin: 18px 0 4px;
+        color: var(--muted);
+        font-weight: 700;
+      }
+
+      .bridge::before,
+      .bridge::after {
+        content: "";
+        flex: 1;
+        height: 2px;
+        background: var(--line);
+      }
+
+      .side-row {
+        display: grid;
+        grid-template-columns: 120px 1fr;
+        gap: 18px;
+        align-items: center;
+        padding: 16px 0;
+        border-top: 1px solid var(--line);
+      }
+
+      .side-row:first-of-type {
+        border-top: 0;
+      }
+
+      .pill {
+        border-radius: 999px;
+        padding: 10px 14px;
+        text-align: center;
+        font-size: 14px;
+        font-weight: 820;
+        background: var(--ink);
+        color: white;
+      }
+
+      .side-row p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 16px;
+        line-height: 1.34;
+      }
+
+      .footer {
+        margin-top: 28px;
+        padding: 20px 26px;
+        border-radius: 22px;
+        background: #1f2829;
+        color: #fffaf2;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 30px;
+      }
+
+      .footer b {
+        color: #f0c36f;
+      }
+
+      .footer span {
+        font-size: 18px;
+        line-height: 1.35;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="canvas">
+      <section class="header">
+        <div>
+          <div class="eyebrow">Twin Turing architecture</div>
+          <h1>Local coding stack on dual 2080 Ti</h1>
+        </div>
+        <div class="subtitle">
+          Claude CLI traffic is compressed, rendered through a Qwen-compatible template, then served by a patched vLLM runtime tuned for SM75 hardware.
+        </div>
+      </section>
+
+      <section class="grid">
+        <div class="main-flow">
+          <h2 class="section-title">Inference request path</h2>
+          <div class="pipeline">
+            <div class="node client">
+              <div>
+                <div class="kicker">Client</div>
+                <div class="name">Claude CLI</div>
+              </div>
+              <div class="detail">Tool histories, project context, resumed coding sessions.</div>
+            </div>
+            <div class="node headroom">
+              <div>
+                <div class="kicker">Context layer</div>
+                <div class="name">Headroom</div>
+              </div>
+              <div class="detail">Compresses redundant context and preserves stable prefixes.</div>
+            </div>
+            <div class="node api">
+              <div>
+                <div class="kicker">API surface</div>
+                <div class="name">OpenAI + Anthropic routes</div>
+              </div>
+              <div class="detail">Local endpoint for coding tools and compatibility tests.</div>
+            </div>
+            <div class="node vllm">
+              <div>
+                <div class="kicker">Runtime</div>
+                <div class="name">patched vLLM 0.22.x</div>
+              </div>
+              <div class="detail">AWQ Marlin, MTP K=3, prefix cache, chunked prefill.</div>
+            </div>
+            <div class="node model">
+              <div>
+                <div class="kicker">Model</div>
+                <div class="name">Qwen3.6 / Qwopus AWQ</div>
+              </div>
+              <div class="detail">Enhanced Jinja template and bounded thinking budget.</div>
+            </div>
+          </div>
+
+          <div class="callouts">
+            <div class="callout">
+              <strong>Bounded reasoning</strong>
+              <span>Server-side default thinking budget avoids runaway long-think loops.</span>
+            </div>
+            <div class="callout">
+              <strong>Tool-use bridge</strong>
+              <span>Enhanced Qwen template renders Claude-style tool_use/tool_result histories.</span>
+            </div>
+            <div class="callout">
+              <strong>Cache-shaped traffic</strong>
+              <span>Headroom makes repeated coding turns smaller and more prefix-cache friendly.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="right">
+          <div class="hardware">
+            <h2 class="section-title">Reference hardware</h2>
+            <div class="gpu-pair">
+              <div class="gpu">
+                <b>RTX 2080 Ti</b>
+                <span>22GB memory mod, SM75, tensor-parallel shard 0.</span>
+              </div>
+              <div class="gpu">
+                <b>RTX 2080 Ti</b>
+                <span>22GB memory mod, SM75, tensor-parallel shard 1.</span>
+              </div>
+            </div>
+            <div class="bridge">No NVLink assumed / PCIe PHB topology</div>
+          </div>
+
+          <div class="sidecar">
+            <h2 class="section-title">Optional observability sidecar</h2>
+            <div class="side-row">
+              <div class="pill">8088 UI</div>
+              <p>Local browser dashboard reads vLLM metrics and host telemetry.</p>
+            </div>
+            <div class="side-row">
+              <div class="pill">Metrics</div>
+              <p>Prefix-cache hit tokens, TTFT, decode time, KV usage, MTP acceptance.</p>
+            </div>
+            <div class="side-row">
+              <div class="pill">Safety</div>
+              <p>Bound to localhost by default; reload endpoint disabled unless explicitly enabled.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="footer">
+        <span><b>Measured focus:</b> one local coding operator, long sessions, repeated context, low concurrency.</span>
+        <span>Not a public multi-tenant serving recipe.</span>
+      </section>
+    </main>
+  </body>
+</html>

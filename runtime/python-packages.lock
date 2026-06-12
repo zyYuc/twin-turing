@@ -1,0 +1,11 @@
+python==3.12.3
+vllm==0.22.2.dev1+g976d8eafe.cu129
+torch==2.11.0
+torch-cuda-runtime==13.0
+flashinfer-python==0.6.8.post1
+triton==3.6.0
+transformers==5.11.0
+numpy==2.3.5
+accelerate==not-installed
+xformers==not-installed
+flash-attn==not-installed

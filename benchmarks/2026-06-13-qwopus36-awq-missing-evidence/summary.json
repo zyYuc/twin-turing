@@ -1,0 +1,62 @@
+{
+  "schema_version": "twin-turing-missing-bench-v1",
+  "timestamp_utc": "2026-06-12T16:41:57.113771+00:00",
+  "model": "qwen-local",
+  "environment": {
+    "gpu": "2 x RTX 2080 Ti 22GB",
+    "interconnect": "no NVLink / PHB",
+    "vllm_runtime_version": "0.22.2.dev1+g976d8eafe",
+    "vllm_source_head": "a82b4d697",
+    "flashinfer": "0.6.8.post1"
+  },
+  "notes": "Synthetic prompts only; no private payloads stored. Run through local vLLM service on the release configuration.",
+  "concurrency": {
+    "scenario": "concurrency_2_smoke",
+    "status": "passed",
+    "wall_s": 1.8926688539795578,
+    "requests": [
+      {
+        "status": 200,
+        "elapsed_s": 1.8915886240429245,
+        "prompt_tokens": 27,
+        "completion_tokens": 96,
+        "total_tokens": 123,
+        "finish_reason": "length",
+        "content_chars": 0,
+        "reasoning_chars": 374,
+        "error": null,
+        "request_index": 0
+      },
+      {
+        "status": 200,
+        "elapsed_s": 1.8913520429632626,
+        "prompt_tokens": 27,
+        "completion_tokens": 96,
+        "total_tokens": 123,
+        "finish_reason": "length",
+        "content_chars": 0,
+        "reasoning_chars": 359,
+        "error": null,
+        "request_index": 1
+      }
+    ]
+  },
+  "long_context": {
+    "scenario": "long_context_synthetic_50k_tokens",
+    "status": "passed",
+    "status_code": 200,
+    "elapsed_s": 50.626725771988276,
+    "prompt_tokens": 50645,
+    "completion_tokens": 80,
+    "total_tokens": 50725,
+    "finish_reason": "length",
+    "content_chars": 0,
+    "reasoning_chars": 334,
+    "synthetic_prompt_chars": 240057,
+    "error": null
+  },
+  "publication_notes": [
+    "This is a synthetic long-context smoke, not a full 60K/64K acceptance run.",
+    "The short max_tokens setting means the response ended by length while still in reasoning; this validates service stability, not answer quality."
+  ]
+}

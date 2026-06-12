@@ -1,0 +1,214 @@
+{
+  "schema_version": "twin-turing-headroom-continuous-workflow-v1",
+  "captured_at_utc": "2026-06-12T16:56:06.361316+00:00",
+  "rounds": 12,
+  "model": "qwen-local",
+  "source": "sanitized synthetic Claude-CLI-shaped requests through Headroom /v1/messages",
+  "headroom_before": {
+    "api_requests": 311,
+    "requests_compressed": 208,
+    "input_tokens_after_compression": 6375818,
+    "total_tokens_before_compression": 8851261,
+    "tokens_saved": 2475443,
+    "active_savings_percent": 27.97,
+    "failed_requests": 0,
+    "rate_limited_requests": 0,
+    "cache_bust_count": 0,
+    "average_overhead_ms": 217.89,
+    "max_overhead_ms": 8526.65
+  },
+  "headroom_after": {
+    "api_requests": 323,
+    "requests_compressed": 208,
+    "input_tokens_after_compression": 6434443,
+    "total_tokens_before_compression": 8909886,
+    "tokens_saved": 2475443,
+    "active_savings_percent": 27.78,
+    "failed_requests": 0,
+    "rate_limited_requests": 0,
+    "cache_bust_count": 0,
+    "average_overhead_ms": 211.18,
+    "max_overhead_ms": 8526.65
+  },
+  "headroom_delta": {
+    "api_requests": 12,
+    "requests_compressed": 0,
+    "input_tokens_after_compression": 58625,
+    "total_tokens_before_compression": 58625,
+    "tokens_saved": 0,
+    "active_savings_percent": -0.18999999999999773,
+    "failed_requests": 0,
+    "rate_limited_requests": 0,
+    "cache_bust_count": 0,
+    "average_overhead_ms": -6.7099999999999795,
+    "max_overhead_ms": 0.0
+  },
+  "vllm_before": {
+    "prefix_cache_queries_total": 2768962.0,
+    "prefix_cache_hits_total": 2256800.0,
+    "spec_draft_tokens_total": 15501.0,
+    "spec_accepted_tokens_total": 11488.0,
+    "kv_cache_usage_perc": 0.0,
+    "num_requests_running": 0.0,
+    "num_requests_waiting": 0.0
+  },
+  "vllm_after": {
+    "prefix_cache_queries_total": 2839083.0,
+    "prefix_cache_hits_total": 2307200.0,
+    "spec_draft_tokens_total": 16569.0,
+    "spec_accepted_tokens_total": 12294.0,
+    "kv_cache_usage_perc": 0.0,
+    "num_requests_running": 0.0,
+    "num_requests_waiting": 0.0
+  },
+  "vllm_delta": {
+    "prefix_cache_queries_total": 70121.0,
+    "prefix_cache_hits_total": 50400.0,
+    "spec_draft_tokens_total": 1068.0,
+    "spec_accepted_tokens_total": 806.0,
+    "kv_cache_usage_perc": 0.0,
+    "num_requests_running": 0.0,
+    "num_requests_waiting": 0.0,
+    "prefix_cache_hit_rate_percent_delta_window": 71.88,
+    "spec_acceptance_rate_percent_delta_window": 75.47
+  },
+  "requests": [
+    {
+      "round": 0,
+      "status": 200,
+      "elapsed_s": 6.176690458,
+      "response_type": "message",
+      "stop_reason": "max_tokens",
+      "content_block_types": [
+        "thinking"
+      ],
+      "error": null
+    },
+    {
+      "round": 1,
+      "status": 200,
+      "elapsed_s": 2.779682916999999,
+      "response_type": "message",
+      "stop_reason": "max_tokens",
+      "content_block_types": [
+        "thinking"
+      ],
+      "error": null
+    },
+    {
+      "round": 2,
+      "status": 200,
+      "elapsed_s": 2.8271665419999987,
+      "response_type": "message",
+      "stop_reason": "max_tokens",
+      "content_block_types": [
+        "thinking"
+      ],
+      "error": null
+    },
+    {
+      "round": 3,
+      "status": 200,
+      "elapsed_s": 2.9021425,
+      "response_type": "message",
+      "stop_reason": "max_tokens",
+      "content_block_types": [
+        "thinking"
+      ],
+      "error": null
+    },
+    {
+      "round": 4,
+      "status": 200,
+      "elapsed_s": 2.407644125000001,
+      "response_type": "message",
+      "stop_reason": "max_tokens",
+      "content_block_types": [
+        "thinking"
+      ],
+      "error": null
+    },
+    {
+      "round": 5,
+      "status": 200,
+      "elapsed_s": 2.3325887079999994,
+      "response_type": "message",
+      "stop_reason": "max_tokens",
+      "content_block_types": [
+        "thinking"
+      ],
+      "error": null
+    },
+    {
+      "round": 6,
+      "status": 200,
+      "elapsed_s": 2.6602644170000005,
+      "response_type": "message",
+      "stop_reason": "max_tokens",
+      "content_block_types": [
+        "thinking"
+      ],
+      "error": null
+    },
+    {
+      "round": 7,
+      "status": 200,
+      "elapsed_s": 2.4665245419999984,
+      "response_type": "message",
+      "stop_reason": "max_tokens",
+      "content_block_types": [
+        "thinking"
+      ],
+      "error": null
+    },
+    {
+      "round": 8,
+      "status": 200,
+      "elapsed_s": 2.366802458000002,
+      "response_type": "message",
+      "stop_reason": "max_tokens",
+      "content_block_types": [
+        "thinking"
+      ],
+      "error": null
+    },
+    {
+      "round": 9,
+      "status": 200,
+      "elapsed_s": 2.5579434170000006,
+      "response_type": "message",
+      "stop_reason": "max_tokens",
+      "content_block_types": [
+        "thinking"
+      ],
+      "error": null
+    },
+    {
+      "round": 10,
+      "status": 200,
+      "elapsed_s": 2.636217000000002,
+      "response_type": "message",
+      "stop_reason": "max_tokens",
+      "content_block_types": [
+        "thinking"
+      ],
+      "error": null
+    },
+    {
+      "round": 11,
+      "status": 200,
+      "elapsed_s": 2.7060078749999974,
+      "response_type": "message",
+      "stop_reason": "max_tokens",
+      "content_block_types": [
+        "thinking"
+      ],
+      "error": null
+    }
+  ],
+  "notes": [
+    "No full prompts or model responses are stored.",
+    "Payloads were synthetic but included Claude-style tool_use/tool_result history.",
+    "This tests the Headroom + vLLM path used by Claude CLI-like workflows."
+  ]
+}

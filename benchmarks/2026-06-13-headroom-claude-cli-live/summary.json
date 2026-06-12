@@ -1,0 +1,56 @@
+{
+  "schema_version": "twin-turing-headroom-evidence-v1",
+  "captured_at_utc": "2026-06-12T16:52:19.537747+00:00",
+  "source": "sanitized Headroom /stats snapshot",
+  "headroom": {
+    "version": "0.24.1",
+    "mode": "token",
+    "api_requests": 311,
+    "primary_model": "qwen-local",
+    "requests_compressed": 208,
+    "total_tokens_before_compression": 8851261,
+    "input_tokens_after_compression": 6375818,
+    "tokens_saved": 2475443,
+    "active_savings_percent": 27.97,
+    "best_compression_percent": 97.9,
+    "best_detail": "8,573 → 176 tokens",
+    "failed_requests": 0,
+    "rate_limited_requests": 0,
+    "cache_bust_count": 0,
+    "average_overhead_ms": 217.89,
+    "max_overhead_ms": 8526.65,
+    "average_ttfb_ms": 7443.15,
+    "compression_cache_hit_rate_percent": 20.3,
+    "compression_cache_hits": 1263,
+    "compression_cache_misses": 4962,
+    "compressions_by_strategy": {
+      "search": 3,
+      "text": 274,
+      "smart_crusher": 280,
+      "html": 2,
+      "log": 11,
+      "kompress": 30,
+      "diff": 1,
+      "code_aware": 20
+    },
+    "tokens_saved_by_strategy": {
+      "search": 2584,
+      "smart_crusher": 2808,
+      "html": 182,
+      "text": 10480,
+      "kompress": 5009,
+      "log": 2161
+    }
+  },
+  "vllm_prefix_cache_snapshot": {
+    "prefix_cache_queries_total": 2768962.0,
+    "prefix_cache_hits_total": 2256800.0,
+    "hit_rate_percent": 81.5,
+    "kv_cache_usage_perc": 0.0
+  },
+  "notes": [
+    "Raw Headroom stats include local paths in recent request traces and are not committed.",
+    "This summary stores only aggregate counters and sanitized strategy names.",
+    "vLLM prefix-cache counters are collected separately from the Linux host."
+  ]
+}

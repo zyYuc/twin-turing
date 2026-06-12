@@ -1,0 +1,568 @@
+From 976d8eafeaba4dfa2198532936236b1a7052a312 Mon Sep 17 00:00:00 2001
+From: Twin Turing contributors <noreply@users.noreply.github.com>
+Date: Fri, 12 Jun 2026 17:10:28 +0800
+Subject: [PATCH 1/3] SM75/Qwopus patches for v0.22.1: env vars, FlashQLA
+ legacy, MTP BF16 draft, spec sync
+
+---
+ vllm/envs.py                                  |  15 ++
+ .../layers/mamba/gdn/qwen_gdn_linear_attn.py  | 129 +++++++++++++++++-
+ vllm/model_executor/models/qwen3_5_mtp.py     |  36 +++--
+ vllm/v1/attention/backends/gdn_attn.py        |   2 +-
+ vllm/v1/worker/gpu_model_runner.py            |  10 ++
+ 5 files changed, 177 insertions(+), 15 deletions(-)
+
+diff --git a/vllm/envs.py b/vllm/envs.py
+index b2c5f2256..4399b070b 100755
+--- a/vllm/envs.py
++++ b/vllm/envs.py
+@@ -48,6 +48,8 @@ if TYPE_CHECKING:
+     VLLM_LOG_STATS_INTERVAL: float = 10.0
+     VLLM_TRACE_FUNCTION: int = 0
+     VLLM_USE_FLASHINFER_SAMPLER: bool = True
++    VLLM_QWOPUS_MTP_BF16_DRAFT: bool = False
++    VLLM_SM75_SPEC_SYNC_MODE: str = "auto"
+     VLLM_PP_LAYER_PARTITION: str | None = None
+     VLLM_CPU_KVCACHE_SPACE: int | None = 0
+     VLLM_CPU_OMP_THREADS_BIND: str = "auto"
+@@ -820,6 +822,19 @@ environment_variables: dict[str, Callable[[], Any]] = {
+         if "VLLM_USE_FLASHINFER_SAMPLER" in os.environ
+         else True
+     ),
++    # Qwopus/Qwen3.5 MTP draft compatibility: keep BF16 draft layers unquantized.
++    "VLLM_QWOPUS_MTP_BF16_DRAFT": lambda: bool(
++        int(os.getenv("VLLM_QWOPUS_MTP_BF16_DRAFT", "0"))
++    ),
++    # 2080Ti/SM75 local policy for async-spec decode stream syncs.
++    # auto: keep syncs for TurboQuant KV safety; skip for non-TQ KV speed.
++    # safe: always keep syncs. nosync: always skip syncs for peak non-TQ profiling.
++    "VLLM_SM75_SPEC_SYNC_MODE": lambda: (
++        env_with_choices(
++            "VLLM_SM75_SPEC_SYNC_MODE", "auto", ["auto", "safe", "nosync"], False
++        )()
++        or "auto"
++    ).lower(),
+     # Pipeline stage partition strategy
+     "VLLM_PP_LAYER_PARTITION": lambda: os.getenv("VLLM_PP_LAYER_PARTITION", None),
+     # (CPU backend only) CPU key-value cache space.
+diff --git a/vllm/model_executor/layers/mamba/gdn/qwen_gdn_linear_attn.py b/vllm/model_executor/layers/mamba/gdn/qwen_gdn_linear_attn.py
+index 92fc6442c..d8a51bd15 100644
+--- a/vllm/model_executor/layers/mamba/gdn/qwen_gdn_linear_attn.py
++++ b/vllm/model_executor/layers/mamba/gdn/qwen_gdn_linear_attn.py
+@@ -147,9 +147,99 @@ def _is_libs_cu13_install_intact() -> bool:
+     return True
+ 
+ 
++def flashqla_legacy_chunk_gated_delta_rule(
++    q: torch.Tensor,
++    k: torch.Tensor,
++    v: torch.Tensor,
++    g: torch.Tensor,
++    beta: torch.Tensor,
++    initial_state: torch.Tensor,
++    output_final_state: bool,
++    cu_seqlens: torch.Tensor | None = None,
++    use_qk_l2norm_in_kernel: bool = True,
++):
++    """FlashQLA legacy GDN prefill for SM70/SM75 (2080 Ti)."""
++    from flash_qla.ops.gated_delta_rule.legacy import (
++        chunk_gated_delta_rule_fwd_legacy,
++    )
++
++    if use_qk_l2norm_in_kernel:
++        q = l2norm_fwd(q)
++        k = l2norm_fwd(k)
++
++    scale = q.shape[-1] ** -0.5
++
++    def run_one(start: int | None = None, end: int | None = None, state_idx: int = 0):
++        seq = slice(start, end) if start is not None else slice(None)
++        output, final_state = chunk_gated_delta_rule_fwd_legacy(
++            q[:, seq].to(torch.float32).contiguous(),
++            k[:, seq].to(torch.float32).contiguous(),
++            v[:, seq].to(torch.float32).contiguous(),
++            g[:, seq].to(torch.float32).contiguous(),
++            beta[:, seq].to(torch.float32).contiguous(),
++            scale,
++            initial_state[state_idx : state_idx + 1].to(torch.float32).contiguous(),
++        )
++        return output.to(v.dtype), final_state
++
++    if cu_seqlens is None:
++        output, final_state = run_one()
++        if output_final_state:
++            return output, final_state
++        return output, None
++
++    cu = cu_seqlens.detach().cpu().tolist()
++    if len(cu) == 2 and cu[0] == 0 and cu[1] == q.shape[1]:
++        output, final_state = run_one()
++        if output_final_state:
++            return output, final_state
++        return output, None
++
++    if q.shape[0] != 1:
++        raise NotImplementedError(
++            "FlashQLA legacy ragged GDN prefill expects packed q/k/v "
++            "with batch dimension 1"
++        )
++    if cu[0] != 0 or cu[-1] != q.shape[1]:
++        raise ValueError("cu_seqlens must cover the packed GDN prefill tokens")
++
++    num_sequences = len(cu) - 1
++    if initial_state.shape[0] not in (1, num_sequences):
++        raise ValueError(
++            "initial_state first dimension must be 1 or match "
++            "the number of packed GDN prefill sequences"
++        )
++
++    outputs = []
++    final_states = []
++    for seq_idx, (start, end) in enumerate(zip(cu[:-1], cu[1:])):
++        if end <= start:
++            continue
++        state_idx = seq_idx if initial_state.shape[0] == num_sequences else 0
++        seq_output, seq_final_state = run_one(start, end, state_idx)
++        outputs.append(seq_output)
++        final_states.append(seq_final_state)
++
++    if not outputs:
++        output = torch.empty(
++            (q.shape[0], 0, v.shape[2], v.shape[3]),
++            device=v.device,
++            dtype=v.dtype,
++        )
++        final_state = initial_state[:0] if output_final_state else None
++    else:
++        output = torch.cat(outputs, dim=1)
++        final_state = torch.cat(final_states, dim=0)
++
++    if output_final_state:
++        return output, final_state
++    return output, None
++
++
++
+ def _resolve_gdn_prefill_backend(
+     vllm_config: VllmConfig,
+-) -> tuple[str, Literal["triton", "flashinfer", "cutedsl"]]:
++) -> tuple[str, Literal["triton", "flashinfer", "cutedsl", "flashqla_legacy"]]:
+     """Resolve GDN prefill backend.
+ 
+     FlashInfer's GDN prefill kernel is chosen when:
+@@ -204,6 +294,8 @@ def _resolve_gdn_prefill_backend(
+                 "--no-deps nvidia-cutlass-dsl-libs-cu13"
+             )
+ 
++    if backend == "flashqla_legacy":
++        return backend, "flashqla_legacy"
+     if backend in ["flashinfer", "auto"] and supports_flashinfer:
+         return backend, "flashinfer"
+     if backend == "cutedsl" and supports_cutedsl:
+@@ -224,6 +316,7 @@ def _log_gdn_backend_decision(
+         "flashinfer": "FlashInfer",
+         "cutedsl": "CuteDSL",
+         "triton": "Triton/FLA",
++        "flashqla_legacy": "FlashQLA legacy (SM70/SM75)",
+     }[active_backend]
+     logger.info_once(
+         "Using %s GDN prefill kernel (requested=%s, head_k_dim=%s).",
+@@ -307,6 +400,8 @@ class ChunkGatedDeltaRule(CustomOp):
+             self._forward_method = self.forward_cuda
+         elif active_backend == "cutedsl":
+             self._forward_method = self.forward_cutedsl
++        elif active_backend == "flashqla_legacy":
++            self._forward_method = self.forward_flashqla_legacy
+         else:
+             self._forward_method = self.forward_native
+ 
+@@ -415,6 +510,38 @@ class ChunkGatedDeltaRule(CustomOp):
+             final_state = None
+         return o, final_state
+ 
++    def forward_flashqla_legacy(
++        self,
++        q: torch.Tensor,
++        k: torch.Tensor,
++        v: torch.Tensor,
++        g: torch.Tensor,
++        beta: torch.Tensor,
++        initial_state: torch.Tensor,
++        output_final_state: bool,
++        cu_seqlens: torch.Tensor | None = None,
++        chunk_indices: torch.Tensor | None = None,
++        chunk_offsets: torch.Tensor | None = None,
++        use_qk_l2norm_in_kernel: bool = True,
++        core_attn_out: torch.Tensor | None = None,
++    ):
++        o, final_state = flashqla_legacy_chunk_gated_delta_rule(
++            q=q,
++            k=k,
++            v=v,
++            g=g,
++            beta=beta,
++            initial_state=initial_state,
++            output_final_state=output_final_state,
++            cu_seqlens=cu_seqlens,
++            use_qk_l2norm_in_kernel=use_qk_l2norm_in_kernel,
++        )
++        if core_attn_out is not None:
++            o_flat = o.squeeze(0).reshape(-1)
++            co_flat = core_attn_out.reshape(-1)
++            co_flat[: o_flat.numel()].copy_(o_flat)
++        return o, final_state
++
+ 
+ @PluggableLayer.register("qwen_gated_delta_net_attention")
+ class QwenGatedDeltaNetAttention(GatedDeltaNetAttention):
+diff --git a/vllm/model_executor/models/qwen3_5_mtp.py b/vllm/model_executor/models/qwen3_5_mtp.py
+index 5622065a7..8858d7b90 100644
+--- a/vllm/model_executor/models/qwen3_5_mtp.py
++++ b/vllm/model_executor/models/qwen3_5_mtp.py
+@@ -2,13 +2,14 @@
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+ """Inference-only Qwen3_5 MTP model."""
+ 
++import os
+ import typing
+ from collections.abc import Callable, Iterable
+ 
+ import torch
+ from torch import nn
+ 
+-from vllm.compilation.decorators import support_torch_compile
++from vllm.compilation.decorators import ignore_torch_compile, support_torch_compile
+ from vllm.config import VllmConfig
+ from vllm.distributed.parallel_state import get_pp_group
+ from vllm.logger import init_logger
+@@ -45,17 +46,14 @@ from .utils import (
+ logger = init_logger(__name__)
+ 
+ 
+-@support_torch_compile(
+-    dynamic_arg_dims={
+-        "input_ids": 0,
+-        # positions is of shape (3, seq_len) if mrope is enabled for qwen2-vl,
+-        # otherwise (seq_len, ).
+-        "positions": -1,
+-        "intermediate_tensors": 0,
+-        "inputs_embeds": 0,
+-        "hidden_states": 0,
+-    }
+-)
++def _maybe_ignore_qwopus_mtp_torch_compile(cls):
++    """Conditionally disable torch.compile for Qwopus MTP BF16 draft layers."""
++    if os.environ.get("VLLM_QWOPUS_MTP_BF16_DRAFT") == "1":
++        return ignore_torch_compile(cls)
++    return cls
++
++
++@_maybe_ignore_qwopus_mtp_torch_compile
+ class Qwen3_5MultiTokenPredictor(nn.Module):
+     def __init__(self, *, vllm_config: VllmConfig, prefix: str = ""):
+         super().__init__()
+@@ -77,15 +75,26 @@ class Qwen3_5MultiTokenPredictor(nn.Module):
+             config.hidden_size,
+         )
+ 
++        qwopus_bf16_mtp = os.environ.get("VLLM_QWOPUS_MTP_BF16_DRAFT") == "1"
++
+         # Workaround: mtp.fc is stored as BF16 in NVFP4 checkpoints but is
+         # missing from hf_quant_config.json exclude_modules. Force unquantized.
+         # Ref: https://github.com/vllm-project/vllm/pull/38650
+         # Ref: https://github.com/NVIDIA/Model-Optimizer/pull/1124
+         fc_quant = (
+             None
+-            if (quant_config and quant_config.get_name() == "modelopt_fp4")
++            if (
++                qwopus_bf16_mtp
++                or (quant_config and quant_config.get_name() == "modelopt_fp4")
++            )
+             else quant_config
+         )
++        layer_quant = None if qwopus_bf16_mtp else quant_config
++        if qwopus_bf16_mtp:
++            logger.info(
++                "VLLM_QWOPUS_MTP_BF16_DRAFT=1: loading Qwen3.5 MTP "
++                "draft fc/layer weights without the target quantization config"
++            )
+         self.fc = ColumnParallelLinear(
+             self.config.hidden_size * 2,
+             self.config.hidden_size,
+@@ -101,6 +110,7 @@ class Qwen3_5MultiTokenPredictor(nn.Module):
+                 vllm_config,
+                 layer_type="full_attention",
+                 prefix=f"{prefix}.layers.{idx}",
++                override_quant_config=layer_quant,
+             )
+             for idx in range(self.num_mtp_layers)
+         )
+diff --git a/vllm/v1/attention/backends/gdn_attn.py b/vllm/v1/attention/backends/gdn_attn.py
+index 2c0ff984b..368e44241 100644
+--- a/vllm/v1/attention/backends/gdn_attn.py
++++ b/vllm/v1/attention/backends/gdn_attn.py
+@@ -95,7 +95,7 @@ class GDNAttentionMetadataBuilder(AttentionMetadataBuilder[GDNAttentionMetadata]
+             _resolve_gdn_prefill_backend,
+         )
+ 
+-        self.gdn_prefill_backend: Literal["triton", "flashinfer", "cutedsl"]
++        self.gdn_prefill_backend: Literal["triton", "flashinfer", "cutedsl", "flashqla_legacy"]
+         _, self.gdn_prefill_backend = _resolve_gdn_prefill_backend(vllm_config)
+ 
+         if self.speculative_config:
+diff --git a/vllm/v1/worker/gpu_model_runner.py b/vllm/v1/worker/gpu_model_runner.py
+index d51bf2284..1a6ec337f 100644
+--- a/vllm/v1/worker/gpu_model_runner.py
++++ b/vllm/v1/worker/gpu_model_runner.py
+@@ -444,6 +444,12 @@ class GPUModelRunner(
+             cache_config.cache_dtype, self.model_config
+         )
+ 
++        sync_mode = envs.VLLM_SM75_SPEC_SYNC_MODE
++        cache_dtype = str(cache_config.cache_dtype).lower()
++        self.sm75_spec_syncs_enabled = sync_mode == "safe" or (
++            sync_mode == "auto" and cache_dtype.startswith("turboquant_")
++        )
++
+         self.is_pooling_model = model_config.runner_type == "pooling"
+         self.enable_prompt_embeds = model_config.enable_prompt_embeds
+         self.is_multimodal_raw_input_only_model = (
+@@ -2090,6 +2096,10 @@ class GPUModelRunner(
+         )
+         self.seq_lens[num_reqs:].fill_(0)
+ 
++        if self.sm75_spec_syncs_enabled:
++            # TurboQuant hybrid runs can otherwise race compute_slot_mapping
++            # against non-blocking GPU copies and trip later attention kernels.
++            torch.cuda.current_stream().synchronize()
+         self.input_batch.block_table.compute_slot_mapping(
+             num_reqs,
+             self.query_start_loc.gpu[: num_reqs + 1],
+-- 
+2.43.0
+
+
+From 9ff70388afe8f5f4711ce831db218afe777b3a04 Mon Sep 17 00:00:00 2001
+From: Twin Turing contributors <noreply@users.noreply.github.com>
+Date: Fri, 12 Jun 2026 18:17:36 +0800
+Subject: [PATCH 2/3] fix: add override_quant_config param to
+ Qwen3_5DecoderLayer for MTP BF16 draft support
+
+---
+ vllm/model_executor/models/qwen3_5.py | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/vllm/model_executor/models/qwen3_5.py b/vllm/model_executor/models/qwen3_5.py
+index e698fe7a5..e8e5c4351 100644
+--- a/vllm/model_executor/models/qwen3_5.py
++++ b/vllm/model_executor/models/qwen3_5.py
+@@ -123,13 +123,14 @@ class Qwen3_5DecoderLayer(Qwen3NextDecoderLayer):
+         vllm_config: VllmConfig,
+         layer_type: str,
+         prefix: str = "",
++        override_quant_config="not_set",
+     ) -> None:
+         super(Qwen3NextDecoderLayer, self).__init__()
+ 
+         config = vllm_config.model_config.hf_text_config
+         model_config = vllm_config.model_config
+         cache_config = vllm_config.cache_config
+-        quant_config = vllm_config.quant_config
++        quant_config = vllm_config.quant_config if override_quant_config == "not_set" else override_quant_config
+ 
+         self.layer_type = layer_type
+         self.layer_idx = extract_layer_index(prefix)
+-- 
+2.43.0
+
+
+From a82b4d6977ae590c4bafdd8541608fe62181de81 Mon Sep 17 00:00:00 2001
+From: Twin Turing contributors <noreply@users.noreply.github.com>
+Date: Fri, 12 Jun 2026 21:56:56 +0800
+Subject: [PATCH 3/3] P1+P2: TurboQuant SM75 SDPA fallback + workspace
+ pre-alloc + default thinking token budget
+
+P1 TurboQuant SM75:
+- Add _SM_SUPPORTS_FA2 guard (FA2 requires SM>=80, SDPA fallback on SM75)
+- Add _reserve_decode_workspace / _reserve_continuation_workspace
+- Cache scheduler config in __init__ (forward() lacks config context)
+- Fixes: workspace locked OOM on first decode, FA2 crash on SM75
+
+P2 Thinking Token Budget:
+- Add default_thinking_token_budget to ReasoningConfig
+- Apply server-side default in input_processor when request has no budget
+- Per-request override via top-level thinking_token_budget still works
+---
+ vllm/config/reasoning.py                      |  3 +
+ vllm/v1/attention/backends/turboquant_attn.py | 83 ++++++++++++++++++-
+ vllm/v1/engine/input_processor.py             | 11 +++
+ 3 files changed, 94 insertions(+), 3 deletions(-)
+
+diff --git a/vllm/config/reasoning.py b/vllm/config/reasoning.py
+index ff5546e05..6f180f63d 100644
+--- a/vllm/config/reasoning.py
++++ b/vllm/config/reasoning.py
+@@ -25,6 +25,9 @@ class ReasoningConfig:
+     """String that indicates the start of reasoning."""
+     reasoning_end_str: str = ""
+     """String that indicates the end of reasoning content."""
++    default_thinking_token_budget: int | None = None
++    """Server-side default thinking token budget. Applied to requests that
++    do not specify their own thinking_token_budget. None means unlimited."""
+ 
+     _reasoning_start_token_ids: list[int] | None = field(
+         default=None, init=False, repr=False
+diff --git a/vllm/v1/attention/backends/turboquant_attn.py b/vllm/v1/attention/backends/turboquant_attn.py
+index 3bf3b6b82..9cd05f59e 100644
+--- a/vllm/v1/attention/backends/turboquant_attn.py
++++ b/vllm/v1/attention/backends/turboquant_attn.py
+@@ -61,6 +61,24 @@ _HAS_FLASH_ATTN = is_flash_attn_varlen_func_available()
+ if _HAS_FLASH_ATTN:
+     from vllm.v1.attention.backends.fa_utils import flash_attn_varlen_func
+ 
++# SM75 (RTX 2080 Ti) guard: FA2 requires SM >= 80, fall back to SDPA on SM75
++_SM_SUPPORTS_FA2 = (
++    _HAS_FLASH_ATTN
++    and torch.cuda.get_device_capability()[0] >= 8
++)
++
++
++def _reserve_workspace_compat(
++    *shapes_and_dtypes: "tuple[tuple[int, ...], torch.dtype]",
++) -> None:
++    """Pre-allocate workspace buffers before locking."""
++    manager = current_workspace_manager()
++    reserve_all = getattr(manager, "reserve_simultaneous_for_all_ubatches", None)
++    if callable(reserve_all):
++        reserve_all(*shapes_and_dtypes)
++        return
++    manager.get_simultaneous(*shapes_and_dtypes)
++
+ # Continuation prefill: for small continuation chunks (q_len ≤ threshold),
+ # use the TQ decode kernel directly instead of full-dequant + flash_attn.
+ # do_kv_cache_update already stored all tokens to TQ cache, so the decode
+@@ -294,6 +312,60 @@ class TurboQuantAttentionImpl(AttentionImpl["TurboQuantMetadata"]):
+         self.max_num_kv_splits = (
+             vllm_config.attention_config.tq_max_kv_splits_for_cuda_graph
+         )
++        self._decode_workspace_reserved = False
++        self._continuation_workspace_reserved = False
++        # Cache config for workspace reservation (forward() may lack config context)
++        scheduler_cfg = getattr(vllm_config, "scheduler_config", None)
++        cache_cfg = getattr(vllm_config, "cache_config", None)
++        self._cached_max_num_seqs = (
++            getattr(scheduler_cfg, "max_num_seqs", 1)
++            if scheduler_cfg is not None else 1
++        )
++        self._cached_max_num_batched_tokens = int(
++            getattr(scheduler_cfg, "max_num_batched_tokens", 0)
++            if scheduler_cfg is not None else 0
++        )
++        self._cached_block_size = int(
++            getattr(cache_cfg, "block_size", 0) if cache_cfg is not None else 0
++        )
++
++    def _reserve_decode_workspace(self, out_dtype: torch.dtype) -> None:
++        if self._decode_workspace_reserved or not is_workspace_manager_initialized():
++            return
++        Hq = self.num_heads
++        D = self.head_size
++        S = self.max_num_kv_splits
++        B = max(1, int(self._cached_max_num_seqs))
++        _reserve_workspace_compat(
++            ((B, Hq, S, D + 1), torch.float32),
++            ((B, Hq, D), out_dtype),
++            ((B, Hq), torch.float32),
++        )
++        self._decode_workspace_reserved = True
++
++    def _reserve_continuation_workspace(self) -> None:
++        if (
++            self._continuation_workspace_reserved
++            or not is_workspace_manager_initialized()
++        ):
++            return
++        max_batched_tokens = self._cached_max_num_batched_tokens
++        if max_batched_tokens <= 128:  # _CONTINUATION_DECODE_THRESHOLD
++            self._continuation_workspace_reserved = True
++            return
++        block_size = self._cached_block_size
++        if block_size <= 0:
++            block_size = max_batched_tokens
++        reserve_cached_len = math.ceil(max_batched_tokens / block_size) * block_size
++        if reserve_cached_len <= 0:
++            self._continuation_workspace_reserved = True
++            return
++        buf_shape = (1, self.num_kv_heads, reserve_cached_len, self.head_size)
++        _reserve_workspace_compat(
++            (buf_shape, torch.float16),
++            (buf_shape, torch.float16),
++        )
++        self._continuation_workspace_reserved = True
+ 
+     def _flash_attn_varlen(
+         self,
+@@ -432,6 +504,11 @@ class TurboQuantAttentionImpl(AttentionImpl["TurboQuantMetadata"]):
+         num_decodes = attn_metadata.num_decodes
+         num_decode_tokens = attn_metadata.num_decode_tokens
+ 
++        # Pre-reserve workspace buffers before the workspace is locked
++        self._reserve_decode_workspace(query.dtype)
++        if attn_metadata.is_prefill:
++            self._reserve_continuation_workspace()
++
+         if not attn_metadata.is_prefill:
+             # Pure decode batch — fast path
+             attn_out = self._decode_attention(
+@@ -576,7 +653,7 @@ class TurboQuantAttentionImpl(AttentionImpl["TurboQuantMetadata"]):
+         # Fast path: use flash_attn for first-chunk prefills (all K/V in batch).
+         # max_query_len == max_seq_len means no request has prior cached KV.
+         # Both are Python ints — no GPU sync.
+-        if _HAS_FLASH_ATTN and attn_metadata.max_query_len == attn_metadata.max_seq_len:
++        if _SM_SUPPORTS_FA2 and attn_metadata.max_query_len == attn_metadata.max_seq_len:
+             return self._flash_attn_varlen(
+                 q=query,
+                 k=key,
+@@ -637,7 +714,7 @@ class TurboQuantAttentionImpl(AttentionImpl["TurboQuantMetadata"]):
+ 
+             if q_len == seq_len:
+                 # First-chunk prefill: all K/V are in the current batch.
+-                if _HAS_FLASH_ATTN:
++                if _SM_SUPPORTS_FA2:
+                     # Assign to slice to avoid gpu/cpu sync.
+                     self._cu_2[1:2] = q_len
+                     cu = self._cu_2
+@@ -813,7 +890,7 @@ class TurboQuantAttentionImpl(AttentionImpl["TurboQuantMetadata"]):
+         v_full[cached_len:] = val_chunk
+ 
+         # Attention: q_len queries attending to seq_len K/V with causal mask
+-        if _HAS_FLASH_ATTN:
++        if _SM_SUPPORTS_FA2:
+             # Reuse pre-allocated cu_seqlens (avoid host→device transfer)
+             if not hasattr(self, "_cu_2_q"):
+                 self._cu_2_q = torch.zeros(2, device=device, dtype=torch.int32)
+diff --git a/vllm/v1/engine/input_processor.py b/vllm/v1/engine/input_processor.py
+index c579c92ba..722d05b51 100644
+--- a/vllm/v1/engine/input_processor.py
++++ b/vllm/v1/engine/input_processor.py
+@@ -107,6 +107,17 @@ class InputProcessor:
+                     "not configured. Please set --reasoning-config to use "
+                     "thinking_token_budget."
+                 )
++
++            # Apply server-side default thinking token budget
++            if (
++                params.thinking_token_budget is None
++                and self.vllm_config.reasoning_config is not None
++                and self.vllm_config.reasoning_config.enabled
++                and self.vllm_config.reasoning_config.default_thinking_token_budget is not None
++            ):
++                params.thinking_token_budget = (
++                    self.vllm_config.reasoning_config.default_thinking_token_budget
++                )
+         elif isinstance(params, PoolingParams):
+             supported_pooling_tasks = [
+                 task for task in supported_tasks if task in POOLING_TASKS
+-- 
+2.43.0
+

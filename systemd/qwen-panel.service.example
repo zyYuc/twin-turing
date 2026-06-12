@@ -1,0 +1,25 @@
+[Unit]
+Description=Local vLLM monitoring dashboard
+After=network-online.target qwen-vllm-qwopus.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=vllm
+Group=vllm
+WorkingDirectory=/opt/twin-turing/monitor
+Environment=QWEN_PANEL_HOST=127.0.0.1
+Environment=QWEN_PANEL_PORT=8088
+Environment=VLLM_ORIGIN=http://127.0.0.1:8000
+Environment=VLLM_BASE=http://127.0.0.1:8000/v1
+Environment=VLLM_MODEL=qwen-local
+Environment=VLLM_API_KEY=local-vllm
+Environment=VLLM_SERVICE_CANDIDATES=qwen-vllm-qwopus.service,qwen-vllm.service
+# Leave reload disabled unless you explicitly configure passwordless sudo or a safe wrapper.
+Environment=QWEN_PANEL_ENABLE_RELOAD=false
+ExecStart=/usr/bin/python3 /opt/twin-turing/monitor/server.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Headroom Prefix Cache Loop</title>
+    <style>
+      :root {
+        --ink: #202326;
+        --muted: #667178;
+        --paper: #f6f1e9;
+        --panel: #fffaf2;
+        --line: #d7c9b6;
+        --teal: #23796f;
+        --mint: #dff0eb;
+        --coral: #bf5f50;
+        --coral-soft: #f4ddd7;
+        --gold: #af7d24;
+        --gold-soft: #f2e3bd;
+        --violet: #685589;
+        --violet-soft: #e8e0f0;
+        --green: #4e7f45;
+        --green-soft: #e2ecd8;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      .canvas {
+        width: 1600px;
+        height: 980px;
+        padding: 64px;
+        background:
+          radial-gradient(circle at 20% 10%, rgba(175, 125, 36, 0.16), transparent 32%),
+          radial-gradient(circle at 90% 20%, rgba(35, 121, 111, 0.14), transparent 30%),
+          var(--paper);
+      }
+
+      .header {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 48px;
+        margin-bottom: 40px;
+      }
+
+      .eyebrow {
+        color: var(--coral);
+        font-size: 18px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 8px 0 0;
+        font-size: 58px;
+        line-height: 1;
+        letter-spacing: 0;
+      }
+
+      .subtitle {
+        max-width: 620px;
+        color: var(--muted);
+        font-size: 23px;
+        line-height: 1.35;
+      }
+
+      .loop {
+        position: relative;
+        height: 690px;
+        border: 2px solid var(--line);
+        border-radius: 32px;
+        background: rgba(255, 250, 242, 0.86);
+        box-shadow: 0 20px 46px rgba(78, 54, 28, 0.14);
+        padding: 44px;
+      }
+
+      .step {
+        position: absolute;
+        z-index: 2;
+        width: 300px;
+        min-height: 168px;
+        padding: 22px;
+        border: 2px solid var(--line);
+        border-radius: 24px;
+        background: var(--panel);
+      }
+
+      .step .num {
+        display: inline-grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 999px;
+        margin-bottom: 14px;
+        color: #fffaf2;
+        background: var(--ink);
+        font-weight: 840;
+      }
+
+      .step h2 {
+        margin: 0 0 8px;
+        font-size: 25px;
+        line-height: 1.05;
+      }
+
+      .step p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 16px;
+        line-height: 1.34;
+      }
+
+      .s1 { left: 70px; top: 76px; background: var(--gold-soft); border-color: #c9a35f; }
+      .s2 { left: 440px; top: 76px; background: var(--mint); border-color: #7dafaa; }
+      .s3 { left: 810px; top: 76px; background: var(--violet-soft); border-color: #9b8ab3; }
+      .s4 { right: 70px; top: 260px; background: var(--coral-soft); border-color: #d38e83; }
+      .s5 { left: 810px; bottom: 70px; background: var(--green-soft); border-color: #93ad7f; }
+      .s6 { left: 440px; bottom: 70px; background: var(--mint); border-color: #7dafaa; }
+      .s7 { left: 70px; bottom: 70px; background: var(--gold-soft); border-color: #c9a35f; }
+
+      .arrow {
+        position: absolute;
+        z-index: 1;
+        height: 3px;
+        background: var(--line);
+      }
+
+      .arrow::after {
+        content: "";
+        position: absolute;
+        right: -2px;
+        top: -6px;
+        border-left: 13px solid var(--line);
+        border-top: 7px solid transparent;
+        border-bottom: 7px solid transparent;
+      }
+
+      .a12 { left: 370px; top: 158px; width: 70px; }
+      .a23 { left: 740px; top: 158px; width: 70px; }
+      .a34 {
+        left: 1110px;
+        top: 206px;
+        width: 130px;
+        transform: rotate(42deg);
+        transform-origin: left center;
+      }
+      .a45 {
+        right: 370px;
+        top: 482px;
+        width: 130px;
+        transform: rotate(138deg);
+        transform-origin: right center;
+      }
+      .a56 { left: 740px; bottom: 154px; width: 70px; transform: rotate(180deg); }
+      .a67 { left: 370px; bottom: 154px; width: 70px; transform: rotate(180deg); }
+
+      .center {
+        position: absolute;
+        z-index: 3;
+        left: 520px;
+        top: 285px;
+        width: 560px;
+        min-height: 150px;
+        padding: 24px 30px;
+        border-radius: 28px;
+        border: 2px solid #1f2829;
+        background: #1f2829;
+        color: #fffaf2;
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 22px;
+        align-items: center;
+      }
+
+      .metric {
+        border-left: 1px solid rgba(255, 250, 242, 0.18);
+        padding-left: 20px;
+      }
+
+      .metric:first-child {
+        border-left: 0;
+        padding-left: 0;
+      }
+
+      .metric b {
+        display: block;
+        color: #f0c36f;
+        font-size: 28px;
+        line-height: 1;
+        margin-bottom: 8px;
+      }
+
+      .metric span {
+        color: #d9e3df;
+        font-size: 15px;
+        line-height: 1.3;
+      }
+
+      .footer {
+        position: absolute;
+        left: 44px;
+        right: 44px;
+        bottom: 24px;
+        color: var(--muted);
+        font-size: 16px;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="canvas">
+      <section class="header">
+        <div>
+          <div class="eyebrow">Why it feels fast</div>
+          <h1>Headroom and vLLM cache reinforce each other</h1>
+        </div>
+        <div class="subtitle">
+          The win is not only raw decode speed. The local server receives less repeated prompt text, then reuses most of the stable prefix through vLLM prefix caching.
+        </div>
+      </section>
+
+      <section class="loop">
+        <div class="step s1">
+          <div class="num">1</div>
+          <h2>Long CLI session</h2>
+          <p>Claude CLI sends project context, tool history, and a new coding request.</p>
+        </div>
+        <div class="step s2">
+          <div class="num">2</div>
+          <h2>Compress context</h2>
+          <p>Headroom drops or condenses lower-value repeated context before vLLM sees it.</p>
+        </div>
+        <div class="step s3">
+          <div class="num">3</div>
+          <h2>Preserve prefix</h2>
+          <p>Stable system/tool scaffolding stays deterministic and cache-friendly.</p>
+        </div>
+        <div class="step s4">
+          <div class="num">4</div>
+          <h2>Render template</h2>
+          <p>Enhanced Jinja bridges Claude tool_use histories into Qwen prompt format.</p>
+        </div>
+        <div class="step s5">
+          <div class="num">5</div>
+          <h2>Hit prefix cache</h2>
+          <p>vLLM reuses KV blocks for the repeated prefix instead of recomputing prefill.</p>
+        </div>
+        <div class="step s6">
+          <div class="num">6</div>
+          <h2>Decode faster</h2>
+          <p>MTP K=3 and AWQ Marlin keep output streaming responsive on SM75.</p>
+        </div>
+        <div class="step s7">
+          <div class="num">7</div>
+          <h2>Continue work</h2>
+          <p>The next turn repeats the useful prefix and the loop compounds.</p>
+        </div>
+
+        <div class="arrow a12"></div>
+        <div class="arrow a23"></div>
+        <div class="arrow a34"></div>
+        <div class="arrow a45"></div>
+        <div class="arrow a56"></div>
+        <div class="arrow a67"></div>
+
+        <div class="center">
+          <div class="metric">
+            <b>27.97%</b>
+            <span>live Headroom token savings</span>
+          </div>
+          <div class="metric">
+            <b>81.5%</b>
+            <span>vLLM prefix-cache hit-token rate</span>
+          </div>
+          <div class="metric">
+            <b>70-75%</b>
+            <span>MTP acceptance window</span>
+          </div>
+        </div>
+
+        <div class="footer">
+          Aggregate evidence from sanitized live Claude CLI + Headroom + vLLM workflow captures.
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
